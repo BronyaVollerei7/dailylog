@@ -166,9 +166,9 @@ daily_tracker/
 
 ### Phase 1 — Application Skeleton
 
-- [ ] Initialize Rust project.
-- [ ] Add eframe / egui dependencies.
-- [ ] Create the main desktop window.
+- [X] Initialize Rust project.
+- [X] Add eframe / egui dependencies.
+- [X] Create the main desktop window.
 - [ ] Implement basic layout and navigation.
 - [ ] Set up error handling.
 
