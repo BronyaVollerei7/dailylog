@@ -169,16 +169,16 @@ daily_tracker/
 - [X] Initialize Rust project.
 - [X] Add eframe / egui dependencies.
 - [X] Create the main desktop window.
-- [ ] Implement basic layout and navigation.
-- [ ] Set up error handling.
+- [X] Implement basic layout and navigation.
+- [X] Set up error handling.
 
 ### Phase 2 — SQLite
 
-- [ ] Add rusqlite.
-- [ ] Determine a local database location under Windows AppData.
-- [ ] Create database connection module.
-- [ ] Create schema and migrations.
-- [ ] Verify data survives application restarts.
+- [X] Add rusqlite.
+- [X] Determine a local database location under Windows AppData.
+- [X] Create database connection module.
+- [X] Create schema and migrations.
+- [X] Verify data survives application restarts.
 
 ### Phase 3 — Habit CRUD
 

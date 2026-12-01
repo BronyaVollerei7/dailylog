@@ -1,5 +1,7 @@
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Sense, Shape, Stroke, vec2};
 use std::f32::consts::{PI, TAU};
+use crate::models::habit::Habit;
+use std::collections::{HashMap, HashSet};
 
 // Midnight pallete
 pub const BG: Color32 = Color32::from_rgb(0x0B, 0x10, 0x20); // navy
@@ -11,40 +13,141 @@ const MUTED: Color32 = Color32::from_rgb(0x85, 0x90, 0xAB);
 const ACCENT: Color32 = Color32::from_rgb(0x8F, 0xA8, 0xFF); // accent
 const MOON: Color32 = Color32::from_rgb(0xF2, 0xD3, 0x8A); // gold pale
 
-const HABITS: [&str; 3] = ["Drink water", "Exercise", "Read a book"];
+pub enum DashboardAction {
+    Add {
+        name: String,
+        description: Option<String>,
+    },
+    SaveDescription {
+        id: i64,
+        description: Option<String>,
+    },
+    SetActive {
+        id: i64,
+        active: bool,
+    },
+    SetCompletion {
+        id: i64,
+        completed: bool,
+    },
+}
 
-pub fn show(ui: &mut egui::Ui, habits: &mut [bool; 3]) {
-    let total = habits.len();
-    let completed = habits.iter().filter(|&&d| d).count();
-    let frac = completed as f32 / total as f32;
-    let tint = if completed == total { MOON } else { ACCENT };
+pub fn show(
+    ui: &mut egui::Ui,
+    habits: &[Habit],
+    completed_ids: &mut HashSet<i64>,
+    description_drafts: &mut HashMap<i64, String>,
+    new_habit_name: &mut String,
+    new_habit_description: &mut String,
+    error: Option<&str>,
+) -> Option<DashboardAction> {
+    let total = habits.iter().filter(|habit| habit.is_active).count();
+    let completed = habits
+        .iter()
+        .filter(|habit| habit.is_active && completed_ids.contains(&habit.id))
+        .count();
+    let frac = if total == 0 { 0.0 } else { completed as f32 / total as f32 };
+    let tint = if total > 0 && completed == total { MOON } else { ACCENT };
 
     ui.add_space(20.0);
     ui.vertical_centered(|ui| {
         ui.label(RichText::new("Daylog").size(26.0).strong().color(TEXT));
         ui.label(RichText::new(status_text(completed, total)).color(MUTED));
     });
-    ui.add_space(24.0);
 
-    ui.vertical_centered(|ui| {
-        progress_ring(ui, frac, completed, total, 180.0, tint);
-    });
-    ui.add_space(24.0);
+    if total > 0 {
+        ui.vertical_centered(|ui| {
+            progress_ring(ui, frac, completed, total, 180.0, tint);
+        });
+    }
+
+    let mut action = None;
 
     card(ui, |ui| {
-        ui.label(RichText::new("Today's habits").size(18.0).strong().color(TEXT));
-        ui.label(RichText::new("Tap a habit to mark it done.").color(MUTED));
-        ui.add_space(8.0);
+        ui.label(RichText::new("Add a habit").size(18.0).strong().color(TEXT));
+        ui.text_edit_singleline(new_habit_name);
+        ui.add(
+            egui::TextEdit::multiline(new_habit_description)
+                .hint_text("Description (optional)")
+                .desired_rows(2),
+        );
 
-        for (i, (done, name)) in habits.iter_mut().zip(HABITS).enumerate() {
-            if i > 0 {
-                ui.add(egui::Separator::default().spacing(2.0));
-            }
-            habit_row(ui, name, done, tint);
+        if ui.button("Add").clicked() {
+            let description = new_habit_description.trim().to_owned();
+            action = Some(DashboardAction::Add {
+                name: new_habit_name.trim().to_owned(),
+                description: (!description.is_empty()).then_some(description),
+            });
+        }
+
+        if let Some(error) = error {
+            ui.colored_label(Color32::LIGHT_RED, error);
         }
     });
-}
 
+    ui.add_space(12.0);
+    card(ui, |ui| {
+        ui.label(RichText::new("Active habits").size(18.0).strong().color(TEXT));
+
+        for habit in habits.iter().filter(|habit| habit.is_active) {
+            let was_done = completed_ids.contains(&habit.id);
+            let mut done = was_done;
+            habit_row(ui, &habit.name, &mut done, tint);
+
+         if done != was_done {
+            action = Some(DashboardAction::SetCompletion {
+                id: habit.id,
+                completed: done,
+            });
+        }
+
+            let draft = description_drafts
+                .entry(habit.id)
+                .or_insert_with(|| habit.description.clone().unwrap_or_default());
+
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(draft)
+                        .hint_text("Description (optional)"),
+                );
+
+                if ui.button("Save").clicked() {
+                    let description = draft.trim().to_owned();
+                    action = Some(DashboardAction::SaveDescription {
+                        id: habit.id,
+                        description: (!description.is_empty()).then_some(description),
+                    });
+                }
+
+                if ui.button("Archive").clicked() {
+                    action = Some(DashboardAction::SetActive {
+                        id: habit.id,
+                        active: false,
+                    });
+                }
+            });
+        }
+    });
+
+    ui.add_space(12.0);
+    card(ui, |ui| {
+        ui.label(RichText::new("Archived").size(18.0).strong().color(TEXT));
+
+        for habit in habits.iter().filter(|habit| !habit.is_active) {
+            ui.horizontal(|ui| {
+                ui.label(&habit.name);
+                if ui.button("Restore").clicked() {
+                    action = Some(DashboardAction::SetActive {
+                        id: habit.id,
+                        active: true,
+                    });
+                }
+            });
+        }
+    });
+
+    action
+}
 fn status_text(completed: usize, total: usize) -> &'static str {
     match completed {
         0 => "Start with one small habit.",
