@@ -182,11 +182,11 @@ daily_tracker/
 
 ### Phase 3 — Habit CRUD
 
-- [ ] Create a habit.
-- [ ] Display active habits.
-- [ ] Edit a habit.
-- [ ] Archive a habit.
-- [ ] Add repository and service layers.
+- [X] Create a habit.
+- [X] Display active habits.
+- [X] Edit a habit.
+- [X] Archive a habit.
+- [X] Add repository and service layers.
 
 ### Phase 4 — Daily Tracking
 
@@ -198,10 +198,10 @@ daily_tracker/
 
 ### Phase 5 — Calendar and Notes
 
-- [ ] Browse dates.
-- [ ] Display completion status for selected date.
-- [ ] Add or edit daily notes.
-- [ ] Load historical logs.
+- [X] Browse dates.
+- [X] Display completion status for selected date.
+- [X] Add or edit daily notes.
+- [X] Load historical logs.
 
 ### Phase 6 — Statistics
 

@@ -37,6 +37,10 @@ pub enum DashboardAction {
         id: i64,
         completed: bool,
     },
+    ChangeDate {
+        days: i64,
+    },
+    Today,
 }
 
 /// theme apply
@@ -89,6 +93,8 @@ pub fn show(
     new_habit_name: &mut String,
     new_habit_description: &mut String,
     error: Option<&str>,
+    selected_date: &str,
+    is_today: bool,
 ) -> Option<DashboardAction> {
     paint_stars(ui);
 
@@ -103,6 +109,8 @@ pub fn show(
                 new_habit_name,
                 new_habit_description,
                 error,
+                selected_date,
+                is_today,
             )
         })
         .inner
@@ -118,6 +126,8 @@ fn content(
     new_habit_name: &mut String,
     new_habit_description: &mut String,
     error: Option<&str>,
+    selected_date: &str,
+    is_today: bool,
 ) -> Option<DashboardAction> {
     let mut action = None;
 
@@ -144,6 +154,23 @@ fn content(
         });
     }
     ui.add_space(14.0);
+
+    // date nav 
+    ui.horizontal(|ui| {
+        if ui.button("← Previous").clicked() {
+            action = Some(DashboardAction::ChangeDate { days: -1 });
+        }
+
+        ui.label(selected_date);
+
+        if ui.button("Today").clicked() {
+            action = Some(DashboardAction::Today);
+        }
+
+        if ui.add_enabled(!is_today, egui::Button::new("Next →")).clicked() {
+            action = Some(DashboardAction::ChangeDate { days: 1 });
+        }
+    });
 
     // add habit
     card(ui, |ui| {

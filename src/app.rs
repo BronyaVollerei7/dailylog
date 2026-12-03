@@ -1,4 +1,4 @@
-use chrono::Local;
+use chrono::{Local, NaiveDate};
 use eframe::egui;
 use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
@@ -37,6 +37,22 @@ impl DaylogApp {
             completed_ids,
         })
     }
+
+    fn load_date(&mut self, date: NaiveDate) {
+        let date = date.format("%Y-%m-%d").to_string();
+
+        match habit_repo::completed_ids_for_date(&self.connection, &date) {
+            Ok(completed_ids) => {
+                self.current_date = date;
+                self.completed_ids = completed_ids;
+                self.error = None;
+            }
+            Err(error) => {
+                self.error = Some(format!("Could not load this date: {error}"));
+            }
+        }
+    }
+
 }
 
 impl eframe::App for DaylogApp {
@@ -54,6 +70,8 @@ impl eframe::App for DaylogApp {
                             &mut self.new_habit_name,
                             &mut self.new_habit_description,
                             self.error.as_deref(),
+                            &self.current_date,
+                            self.current_date == Local::now().format("%Y-%m-%d").to_string(),
                         )
                     })
                     .inner
@@ -85,6 +103,20 @@ impl eframe::App for DaylogApp {
                     }
                 }
             }
+            
+            DashboardAction::ChangeDate { days } => {
+                if let Ok(date) = NaiveDate::parse_from_str(&self.current_date, "%Y-%m-%d") {
+                    if let Some(date) = date.checked_add_signed(chrono::Duration::days(days)) {
+                        if date <= Local::now().date_naive() {
+                            self.load_date(date);
+                        }
+                    }
+                }
+            }
+            DashboardAction::Today => {
+                self.load_date(Local::now().date_naive());
+            }
+
             DashboardAction::Add { name, description } => {
                 if name.is_empty() {
                     self.error = Some("Enter a habit name.".to_owned());
