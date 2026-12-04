@@ -1,14 +1,14 @@
 use chrono::{Local, NaiveDate};
 use eframe::egui;
 use rusqlite::Connection;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::{db::habit_repo, models::habit::Habit, views::dashboard::DashboardAction};
 
 pub struct DaylogApp {
     connection: Connection,
     habits: Vec<Habit>,
-    completed_ids: HashSet<i64>,
+    log_status: HashMap<i64, bool>,
     description_drafts: HashMap<i64, String>,
     new_habit_name: String,
     new_habit_description: String,
@@ -24,7 +24,8 @@ impl DaylogApp {
             .map(|habit| (habit.id, habit.description.clone().unwrap_or_default()))
             .collect();
         let current_date = Local::now().format("%Y-%m-%d").to_string();
-        let completed_ids = habit_repo::completed_ids_for_date(&connection, &current_date)?;
+        // let completed_ids = habit_repo::completed_ids_for_date(&connection, &current_date)?;
+        let log_status = habit_repo::log_status_for_date(&connection, &current_date)?;
 
         Ok(Self {
             connection,
@@ -34,23 +35,23 @@ impl DaylogApp {
             new_habit_description: String::new(),
             error: None,
             current_date,
-            completed_ids,
+            log_status,
         })
     }
 
     fn load_date(&mut self, date: NaiveDate) {
-        let date = date.format("%Y-%m-%d").to_string();
+    let date = date.format("%Y-%m-%d").to_string();
 
-        match habit_repo::completed_ids_for_date(&self.connection, &date) {
-            Ok(completed_ids) => {
-                self.current_date = date;
-                self.completed_ids = completed_ids;
-                self.error = None;
-            }
-            Err(error) => {
-                self.error = Some(format!("Could not load this date: {error}"));
-            }
+    match habit_repo::log_status_for_date(&self.connection, &date) {
+        Ok(log_status) => {
+            self.current_date = date;
+            self.log_status = log_status;
+            self.error = None;
         }
+        Err(error) => {
+            self.error = Some(format!("Could not load this date: {error}"));
+        }
+    }
     }
 
 }
@@ -65,7 +66,7 @@ impl eframe::App for DaylogApp {
                         crate::views::dashboard::show(
                             ui,
                             &self.habits,
-                            &mut self.completed_ids,
+                           &self.log_status,
                             &mut self.description_drafts,
                             &mut self.new_habit_name,
                             &mut self.new_habit_description,
@@ -92,9 +93,10 @@ impl eframe::App for DaylogApp {
                 ) {
                     Ok(()) => {
                         if completed {
-                            self.completed_ids.insert(id);
+                            self.log_status.insert(id, completed);
+                            self.error = None;
                         } else {
-                            self.completed_ids.remove(&id);
+                            self.log_status.remove(&id);
                         }
                         self.error = None;
                     }

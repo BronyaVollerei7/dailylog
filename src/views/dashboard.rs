@@ -3,7 +3,7 @@ use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontId, Layout, RichText, Sense, Shape, Stroke,
     vec2,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 // Midnight theme
@@ -88,7 +88,7 @@ pub fn apply_theme(ctx: &egui::Context) {
 pub fn show(
     ui: &mut egui::Ui,
     habits: &[Habit],
-    completed_ids: &mut HashSet<i64>,
+    log_status: &HashMap<i64, bool>,    
     description_drafts: &mut HashMap<i64, String>,
     new_habit_name: &mut String,
     new_habit_description: &mut String,
@@ -104,7 +104,7 @@ pub fn show(
             content(
                 ui,
                 habits,
-                completed_ids,
+                log_status,
                 description_drafts,
                 new_habit_name,
                 new_habit_description,
@@ -121,7 +121,7 @@ pub fn show(
 fn content(
     ui: &mut egui::Ui,
     habits: &[Habit],
-    completed_ids: &mut HashSet<i64>,
+    log_status: &HashMap<i64, bool>,
     description_drafts: &mut HashMap<i64, String>,
     new_habit_name: &mut String,
     new_habit_description: &mut String,
@@ -134,7 +134,7 @@ fn content(
     let total = habits.iter().filter(|h| h.is_active).count();
     let completed = habits
         .iter()
-        .filter(|h| h.is_active && completed_ids.contains(&h.id))
+        .filter(|h| h.is_active && log_status.get(&h.id) == Some(&true))
         .count();
     let frac = if total == 0 { 0.0 } else { completed as f32 / total as f32 };
     let all_done = total > 0 && completed == total;
@@ -221,7 +221,7 @@ fn content(
         }
 
         for habit in habits.iter().filter(|h| h.is_active) {
-            let was_done = completed_ids.contains(&habit.id);
+            let was_done = log_status.get(&habit.id) == Some(&true);
             let mut done = was_done;
             habit_row(ui, &habit.name, habit.description.as_deref(), &mut done, tint);
 
@@ -279,6 +279,13 @@ fn content(
 
             for habit in archived {
                 ui.horizontal(|ui| {
+                    if let Some(done) = log_status.get(&habit.id) {
+                            ui.label(if *done {
+                                "Done on this date"
+                            } else {
+                                "Not done on this date"
+                            });
+                        }
                     ui.label(RichText::new(&habit.name).color(MUTED));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.button("Restore").clicked() {

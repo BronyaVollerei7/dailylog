@@ -1,5 +1,5 @@
 use rusqlite::{params, Connection, Result};
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use crate::models::habit::Habit;
 
@@ -23,6 +23,20 @@ use crate::models::habit::Habit;
 
 //     habits.collect()
 // }
+
+pub fn log_status_for_date(conn: &Connection, date: &str) -> Result<HashMap<i64, bool>> {
+    let mut stmt = conn.prepare(
+        "SELECT habit_id, completed
+         FROM habit_logs
+         WHERE date = ?1",
+    )?;
+
+    let rows = stmt.query_map([date], |row| {
+        Ok((row.get(0)?, row.get::<_, i64>(1)? != 0))
+    })?;
+
+    rows.collect()
+}
 
 pub fn create(
         conn: &Connection,
@@ -87,19 +101,20 @@ pub fn set_active(conn: &Connection, id: i64, active: bool) -> Result<()> {
         Ok(())
 }
 
-pub fn completed_ids_for_date(
-        conn: &Connection,
-        date: &str,
-) -> Result<HashSet<i64>> {
-        let mut stmt = conn.prepare(
-          "SELECT habit_id
-                FROM habit_logs
-                WHERE date = ?1 AND completed = 1",
-        )?;
+// Old Function read
+// pub fn completed_ids_for_date(
+//         conn: &Connection,
+//         date: &str,
+// ) -> Result<HashSet<i64>> {
+//         let mut stmt = conn.prepare(
+//           "SELECT habit_id
+//                 FROM habit_logs
+//                 WHERE date = ?1 AND completed = 1",
+//         )?;
 
-        let ids = stmt.query_map([date], |row| row.get(0))?;
-        ids.collect()
-}
+//         let ids = stmt.query_map([date], |row| row.get(0))?;
+//         ids.collect()
+// }
 
 pub fn set_completed(
         conn: &Connection,
